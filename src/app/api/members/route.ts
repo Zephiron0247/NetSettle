@@ -13,3 +13,10 @@ export async function POST(request: Request) {
             on conflict (name) do update set address = excluded.address`;
   return NextResponse.json({ ok: true });
 }
+
+// Is this wallet saved under this name?
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams;
+  const rows = await sql`select 1 from members where address = ${query.get("address")} and name = ${query.get("name")}`;
+  return NextResponse.json({ saved: rows.length > 0 });
+}

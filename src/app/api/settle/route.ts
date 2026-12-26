@@ -54,36 +54,40 @@ export async function POST() {
   return NextResponse.json({ ok: true });
 }
 
-// PUT: receive one payer's signature.
+// PUT: receive one person's approval and send back the new list.
 export async function PUT(request: Request) {
   const { signedXdr, address } = await request.json();
   const [row] = await sql`select * from settlements where hash is null order by id desc limit 1`;
   if (!row || !row.payers.includes(address)) return fail("This wallet has nothing to sign");
+  if (row.signed.includes(address)) return fail("This account has already approved");
 
-  const before = TransactionBuilder.fromXDR(row.xdr, Networks.TESTNET);
-  const after = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
-  // Same transaction, with one more signature? Otherwise reject it.
-  if (fingerprint(before) !== fingerprint(after) || after.signatures.length <= before.signatures.length)
-    return fail("Invalid signature");
-
-    // Is there a real signature from this wallet on the transaction?
+  const before = TransactionBuilder.fromXDR(row.xdr, Networks.TESTNET); // saved copy
+  const after = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET); // signed copy
   const key = Keypair.fromPublicKey(address);
+  // Is there a real signature from this wallet?
   const reallySigned = after.signatures.some((s: any) =>
     key.verify(after.hash(), typeof s.signature === "function" ? s.signature() : s.signature));
-  if (!reallySigned) return fail("Select the right account in your wallet");
+  if (fingerprint(before) !== fingerprint(after) || !reallySigned)
+    return fail("Select the right account and try again");
 
-  const signed = [...new Set([...row.signed, address])];
+  const signed = [...row.signed, address];
   await sql`update settlements set xdr = ${signedXdr}, signed = ${signed} where id = ${row.id}`;
-  if (signed.length < row.payers.length) return NextResponse.json({ ok: true }); // wait for others
+
+  const members = await sql`select name, address from members`;
+  const name = members.find((m) => m.address === address)?.name; // who approved
+  if (signed.length < row.payers.length) {
+    const waiting = members.filter((m) => row.payers.includes(m.address) && !signed.includes(m.address)).map((m) => m.name);
+    return NextResponse.json({ name, pending: { xdr: signedXdr, waiting } }); // updated list
+  }
 
   try {
     const result = await server.submitTransaction(after); // all payments happen, or none
     await sql`update settlements set hash = ${result.hash} where id = ${row.id}`;
     await sql`update invoices set settled = true where id = any(${row.bill_ids})`;
-    return NextResponse.json({ hash: result.hash });
+    return NextResponse.json({ name, pending: null, hash: result.hash }); // nobody left
   } catch (e) {
     console.error((e as any).response?.data?.extras?.result_codes ?? e); // the reason
     await sql`delete from settlements where id = ${row.id}`; // so you can start again
-    return fail("Payment failed. Check the terminal and start again.");
+    return fail("Payment failed. Start again.");
   }
 }
