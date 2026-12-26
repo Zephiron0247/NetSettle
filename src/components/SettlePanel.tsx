@@ -44,7 +44,7 @@ export default function SettlePanel({ onSettled }: { onSettled: () => void }) {
       <button className={button} onClick={start}>Start settlement</button>
       {pending && (
         <>
-          <button className={button} onClick={signNow}>Sign my payment</button>
+          <button className={button} onClick={signNow}>Approve and sign</button>
           <p>Waiting for: {pending.waiting.join(", ")}</p>
         </>
       )}

@@ -1,4 +1,4 @@
-import { Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Keypair, Memo, Networks, Operation, TransactionBuilder, hash } from "@stellar/stellar-sdk";
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { netPayments } from "@/lib/netting";
@@ -21,28 +21,36 @@ export async function GET() {
 
 // POST: build a new settlement.
 export async function POST() {
-  const bills = await sql`select id, debtor as "from", creditor as "to", cents from invoices where settled = false`;
-  const payments = netPayments(bills.map((b) => ({ from: b.from, to: b.to, cents: b.cents })));
-  if (payments.length === 0) return fail("Nothing to pay");
+  const bills = await sql`select id, debtor as "from", creditor as "to", cents from invoices where settled = false order by id`;
+  if (bills.length === 0) return fail("No bills to settle");
 
+  const payments = netPayments(bills.map((b) => ({ from: b.from, to: b.to, cents: b.cents })));
   const members = await sql`select name, address from members`;
   const addressOf = new Map(members.map((m) => [m.name, m.address])); // name -> wallet
 
+  // Everyone named in any bill must approve.
+  const names = [...new Set(bills.flatMap((b) => [b.from, b.to]))];
+  const missing = names.filter((n) => !addressOf.has(n));
+  if (missing.length) return fail(`These must join first: ${missing.join(", ")}`);
+  const signers = names.map((n) => addressOf.get(n)!);
+
   const app = Keypair.fromSecret(process.env.ISSUER_SECRET!); // our app pays the fee
   const builder = await newTransaction(app.publicKey());
-  for (const p of payments) {
-    const from = addressOf.get(p.from);
-    const to = addressOf.get(p.to);
-    if (!from || !to) return fail(`${p.from} and ${p.to} must both join first`);
-    // One payment, taken from the payer's wallet.
-    builder.addOperation(Operation.payment({ source: from, destination: to, asset: NUSD, amount: (p.cents / 100).toFixed(2) }));
-  }
-  const tx = builder.setTimeout(86400).build(); // valid for one day
+
+  // A step that changes nothing, but needs that person's signature.
+  for (const address of signers) builder.addOperation(Operation.bumpSequence({ bumpTo: "0", source: address }));
+
+  // The real payments.
+  for (const p of payments)
+    builder.addOperation(Operation.payment({ source: addressOf.get(p.from)!, destination: addressOf.get(p.to)!, asset: NUSD, amount: (p.cents / 100).toFixed(2) }));
+
+  // Fingerprint of the bills: change any bill and it changes.
+  const receipt = Buffer.from(hash(Buffer.from(JSON.stringify(bills)))).toString("hex");
+  const tx = builder.addMemo(Memo.hash(receipt)).setTimeout(86400).build(); // valid for one day
   tx.sign(app); // app signs first
 
-  const payers = [...new Set(payments.map((p) => addressOf.get(p.from)!))]; // no duplicates
   await sql`delete from settlements where hash is null`; // drop any old unfinished one
-  await sql`insert into settlements (xdr, payers, bill_ids) values (${tx.toXDR()}, ${payers}, ${bills.map((b) => b.id)})`;
+  await sql`insert into settlements (xdr, payers, bill_ids) values (${tx.toXDR()}, ${signers}, ${bills.map((b) => b.id)})`;
   return NextResponse.json({ ok: true });
 }
 
@@ -57,6 +65,12 @@ export async function PUT(request: Request) {
   // Same transaction, with one more signature? Otherwise reject it.
   if (fingerprint(before) !== fingerprint(after) || after.signatures.length <= before.signatures.length)
     return fail("Invalid signature");
+
+    // Is there a real signature from this wallet on the transaction?
+  const key = Keypair.fromPublicKey(address);
+  const reallySigned = after.signatures.some((s: any) =>
+    key.verify(after.hash(), typeof s.signature === "function" ? s.signature() : s.signature));
+  if (!reallySigned) return fail("Select the right account in your wallet");
 
   const signed = [...new Set([...row.signed, address])];
   await sql`update settlements set xdr = ${signedXdr}, signed = ${signed} where id = ${row.id}`;

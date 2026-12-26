@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import WalletPanel from "@/components/WalletPanel";
 import { Invoice, netPayments } from "@/lib/netting";
 import SettlePanel from "@/components/SettlePanel";
+import HistoryPanel from "@/components/HistoryPanel";
 
 type Bill = Invoice & { id: number }; // a bill plus its database number
 
@@ -84,6 +85,7 @@ export default function Home() {
         <p className="mt-3 text-green-500 font-bold">{saved}% less money moved</p>
       </section>
       <SettlePanel onSettled={() => fetchBills().then(setInvoices)} />
+      <HistoryPanel key={invoices.length} />
     </main>
   );
 }

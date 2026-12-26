@@ -21,6 +21,6 @@ export async function POST(request: Request) {
 // Remove a bill, e.g. /api/bills?id=3
 export async function DELETE(request: Request) {
   const id = Number(new URL(request.url).searchParams.get("id"));
-  await sql`delete from invoices where id = ${id}`;
+    await sql`delete from invoices where id = ${id} and settled = false`; // paid bills stay
   return NextResponse.json({ ok: true });
 }
