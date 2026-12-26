@@ -1,26 +1,262 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #ffffff;
+  --surface: #f7f7f5;
+  --border: #e6e8eb;
+  --text: #1c1f26;
+  --muted: #5e6673;
+  --accent: #f4b905;
+  --on-accent: #1c1f26;
+  --link: #8a6100;
+  --success: #0b7a53;
+  --error: #b3261e;
+  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --bg: #101317;
+    --surface: #181c22;
+    --border: #2a3038;
+    --text: #eaecef;
+    --muted: #9aa3ae;
+    --accent: #f4b905;
+    --on-accent: #1c1f26;
+    --link: #f4b905;
+    --success: #2ebd85;
+    --error: #ff6b63;
+    color-scheme: dark;
   }
 }
 
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #f7f7f5;
+  --border: #e6e8eb;
+  --text: #1c1f26;
+  --muted: #5e6673;
+  --accent: #f4b905;
+  --on-accent: #1c1f26;
+  --link: #8a6100;
+  --success: #0b7a53;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #101317;
+  --surface: #181c22;
+  --border: #2a3038;
+  --text: #eaecef;
+  --muted: #9aa3ae;
+  --accent: #f4b905;
+  --on-accent: #1c1f26;
+  --link: #f4b905;
+  --success: #2ebd85;
+  --error: #ff6b63;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-serif: var(--font-ibm-plex-serif), Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* Serif italic accent word used in hero and section headings. */
+.accent-word {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  color: var(--link);
+}
+
+/* Small accent-tinted icon square for timeline and use cases. */
+.icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  width: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--link);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.use-case-item:hover .icon-tile {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Buttons: filled lift + glow; outline accent border + tint; press scale. */
+.btn-filled,
+.btn-outline {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.btn-filled:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgb(244 185 5 / 0.45);
+}
+
+.btn-outline:not(:disabled):hover {
+  border-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.btn-filled:not(:disabled):active,
+.btn-outline:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Instant sun/moon icon swap driven strictly by data-theme (no hydration flash). */
+.theme-icon-sun {
+  display: none;
+}
+
+.theme-icon-moon {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-icon-sun {
+    display: block;
+  }
+
+  :root:not([data-theme="light"]) .theme-icon-moon {
+    display: none;
+  }
+}
+
+:root[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+
+:root[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+/* Demo rows fold smoothly into the net payments. */
+.demo-fold {
+  display: grid;
+  transition:
+    grid-template-rows 280ms ease,
+    opacity 200ms ease,
+    visibility 0s linear 280ms;
+}
+
+.demo-fold[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.demo-fold[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 280ms ease,
+    opacity 200ms ease,
+    visibility 0s linear 0s;
+}
+
+.demo-fold-inner {
+  overflow: hidden;
+}
+
+/* Demo card attention pulse when "Try the demo" is clicked. */
+@keyframes demo-card-pulse {
+  0% {
+    transform: translateY(0);
+    border-color: var(--border);
+    box-shadow: 0 0 0 rgb(244 185 5 / 0);
+  }
+  18% {
+    transform: translateY(-8px);
+    border-color: var(--accent);
+    box-shadow: 0 12px 32px rgb(244 185 5 / 0.22);
+  }
+  70% {
+    transform: translateY(-8px);
+    border-color: var(--accent);
+    box-shadow: 0 12px 32px rgb(244 185 5 / 0.22);
+  }
+  100% {
+    transform: translateY(0);
+    border-color: var(--border);
+    box-shadow: 0 0 0 rgb(244 185 5 / 0);
+  }
+}
+
+.demo-pulse {
+  animation: demo-card-pulse 1.6s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .demo-fold {
+    transition: none;
+  }
+
+  .demo-pulse {
+    animation: none;
+  }
+
+  .btn-filled:not(:disabled):hover,
+  .btn-filled:not(:disabled):active,
+  .btn-outline:not(:disabled):active {
+    transform: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+  }
 }

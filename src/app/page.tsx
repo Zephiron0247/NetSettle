@@ -1,91 +1,256 @@
-"use client";
+import {
+  ArrowDown,
+  ArrowRight,
+  House,
+  Luggage,
+  Ticket,
+  UsersRound,
+} from "lucide-react";
+import AppSection from "@/components/AppSection";
+import DemoSection from "@/components/DemoSection";
+import Header from "@/components/Header";
+import HeroDemoButton from "@/components/HeroDemoButton";
+import HowItWorksSection from "@/components/HowItWorksSection";
+import SocialLinks from "@/components/SocialLinks";
 
-import { FormEvent, useEffect, useState } from "react";
-import WalletPanel from "@/components/WalletPanel";
-import { Invoice, netPayments } from "@/lib/netting";
-import SettlePanel from "@/components/SettlePanel";
-import HistoryPanel from "@/components/HistoryPanel";
+const USE_CASES = [
+  {
+    title: "Trips",
+    detail:
+      "One person pays for flights, another covers hotels, a third handles food, and everyone settles once at the end.",
+    Icon: Luggage,
+  },
+  {
+    title: "Flatmates",
+    detail:
+      "Split rent, utilities, and groceries across the month without passing cash back and forth every week.",
+    Icon: House,
+  },
+  {
+    title: "Clubs and events",
+    detail:
+      "Organizers front venue, printing, and snacks, then close the tab with a single checkable receipt.",
+    Icon: Ticket,
+  },
+  {
+    title: "Small teams",
+    detail:
+      "Cancel overlapping reimbursements between teammates before sending one final payout round.",
+    Icon: UsersRound,
+  },
+] as const;
 
-type Bill = Invoice & { id: number }; // a bill plus its database number
+const GOOD_TO_KNOW = [
+  "Runs on Stellar Testnet with test money (NUSD).",
+  "Up to 19 people per settlement.",
+  "A fingerprint of the bills is stored on Stellar, so later edits can be detected.",
+] as const;
 
-const money = (cents: number) => (cents / 100).toFixed(2); // 4000 -> "40.00"
-
-// Ask our server for the unpaid bills.
-async function fetchBills(): Promise<Bill[]> {
-  const res = await fetch("/api/bills");
-  if (!res.ok) throw new Error("Could not load bills");
-  return res.json();
-}
+const PROOF_URL =
+  "https://stellar.expert/explorer/testnet/tx/5e8df454a7480c2288a78882359686e4fa728f083b1ef78dcd4e36e1fa7baa56";
 
 export default function Home() {
-  const [invoices, setInvoices] = useState<Bill[]>([]);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
-  const [error, setError] = useState("");
-
-  // Load bills once, when the page opens.
-  useEffect(() => {
-    fetchBills().then(setInvoices).catch(() => setError("Could not load bills."));
-  }, []);
-
-  const payments = netPayments(invoices); // the netting result
-  const billed = invoices.reduce((sum, i) => sum + i.cents, 0); // total billed
-  const moved = payments.reduce((sum, p) => sum + p.cents, 0); // total to pay
-  const saved = billed ? Math.round((1 - moved / billed) * 100) : 0; // percent saved
-
-  async function addInvoice(event: FormEvent) {
-    event.preventDefault(); // no page reload
-    const cents = Math.round(Number(amount) * 100);
-    const res = await fetch("/api/bills", { method: "POST", body: JSON.stringify({ from, to, cents }) });
-    if (!res.ok) return setError("Enter two different names and an amount above 0.");
-
-    setFrom("");
-    setTo("");
-    setAmount("");
-    setError("");
-    setInvoices(await fetchBills()); // refresh the list
-  }
-
-  async function removeBill(id: number) {
-    await fetch(`/api/bills?id=${id}`, { method: "DELETE" });
-    setInvoices(await fetchBills());
-  }
-
-  const input = "border rounded p-2 w-full bg-transparent";
-
   return (
-    <main className="max-w-2xl mx-auto p-6 space-y-6">
-      <h1 className="text-3xl font-bold">NetSettle</h1>
-      <WalletPanel />
-
-      <form onSubmit={addInvoice} className="flex flex-col sm:flex-row gap-2">
-        <input className={input} placeholder="Who owes" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <input className={input} placeholder="Owes to" value={to} onChange={(e) => setTo(e.target.value)} />
-        <input className={input} placeholder="Amount" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <button className="bg-blue-600 text-white rounded px-4 py-2">Add</button>
-      </form>
-      {error && <p className="text-red-500">{error}</p>}
-
-      <section>
-        <h2 className="text-xl font-semibold">Bills ({money(billed)})</h2>
-        {invoices.map((bill) => (
-          <div key={bill.id} className="flex justify-between border-b py-2">
-            <span>{bill.from} owes {bill.to}: {money(bill.cents)}</span>
-            <button className="text-red-500" onClick={() => removeBill(bill.id)}>Remove</button>
+    <>
+      <Header />
+      <main className="flex-1">
+        {/* Hero */}
+        <section className="bg-bg py-20 lg:py-28">
+          <div className="mx-auto flex max-w-[1120px] flex-col items-center px-4 text-center sm:px-6 lg:px-8">
+            <h1 className="max-w-[18ch] text-[clamp(2.25rem,6vw,4.25rem)] font-semibold leading-[1.08] tracking-tight text-text">
+              Everyone owes someone. Pay only{" "}
+              <span className="accent-word">what&apos;s left.</span>
+            </h1>
+            <p className="mt-6 max-w-[52ch] text-base leading-relaxed text-muted">
+              NetSettle cancels out a group&apos;s debts and settles the rest in one
+              Stellar transaction.
+            </p>
+            <div className="mt-8">
+              <HeroDemoButton />
+            </div>
           </div>
-        ))}
-      </section>
+        </section>
 
-      <section>
-        <h2 className="text-xl font-semibold">Payments needed ({money(moved)})</h2>
-        {payments.map((pay) => (
-          <p key={pay.from + pay.to} className="py-1">{pay.from} pays {pay.to}: {money(pay.cents)}</p>
-        ))}
-        <p className="mt-3 text-green-500 font-bold">{saved}% less money moved</p>
-      </section>
-      <SettlePanel onSettled={() => fetchBills().then(setInvoices)} />
-      <HistoryPanel key={invoices.length} />
-    </main>
+        {/* Demo */}
+        <section id="demo" className="scroll-mt-20 bg-surface py-16 lg:py-24">
+          <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
+            <h2 className="mb-8 text-center text-[1.75rem] font-semibold leading-tight text-text">
+              Watch it <span className="accent-word">net out</span>
+            </h2>
+            <DemoSection />
+          </div>
+        </section>
+
+        {/* How it works */}
+        <HowItWorksSection />
+
+        {/* Where it helps (Use cases) */}
+        <section id="use-cases" className="scroll-mt-20 bg-surface py-16 lg:py-24">
+          <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
+            <h2 className="text-[1.75rem] font-semibold leading-tight text-text">
+              Where it <span className="accent-word">helps</span>
+            </h2>
+            <dl className="mt-10 grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-2">
+              {USE_CASES.map((item) => {
+                const ItemIcon = item.Icon;
+                return (
+                  <div key={item.title} className="use-case-item flex gap-4">
+                    <span className="icon-tile mt-1" aria-hidden="true">
+                      <ItemIcon className="h-5 w-5" strokeWidth={1.75} />
+                    </span>
+                    <div>
+                      <dt className="text-base font-semibold text-text">
+                        {item.title}
+                      </dt>
+                      <dd className="mt-2 text-base text-muted">{item.detail}</dd>
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        </section>
+
+        {/* Proof */}
+        <section className="bg-bg py-16 lg:py-24">
+          <div className="mx-auto max-w-[1120px] px-4 text-center sm:px-6 lg:px-8">
+            <h2 className="text-[1.75rem] font-semibold leading-tight text-text">
+              <span className="accent-word">Proof</span>
+            </h2>
+
+            <div className="mt-10 flex flex-col items-center justify-center gap-6 md:flex-row md:gap-8">
+              <div className="flex-1">
+                <p className="text-3xl font-semibold tabular-nums text-text sm:text-4xl">
+                  15
+                </p>
+                <p className="mt-2 text-base text-muted">people tested</p>
+              </div>
+
+              <ArrowRight
+                className="hidden h-5 w-5 shrink-0 text-muted md:block"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <ArrowDown
+                className="h-5 w-5 shrink-0 text-muted md:hidden"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+
+              <div className="flex-1">
+                <p className="text-3xl font-semibold tabular-nums text-text sm:text-4xl">
+                  29 &rarr; 10
+                </p>
+                <p className="mt-2 text-base text-muted">
+                  29 bills became 10 payments
+                </p>
+              </div>
+
+              <ArrowRight
+                className="hidden h-5 w-5 shrink-0 text-muted md:block"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <ArrowDown
+                className="h-5 w-5 shrink-0 text-muted md:hidden"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+
+              <div className="flex-1">
+                <p className="text-3xl font-semibold tabular-nums text-success sm:text-4xl">
+                  805.50
+                </p>
+                <p className="mt-2 text-base tabular-nums text-muted">
+                  moved instead of 1506.50
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-8 text-sm">
+              <a
+                href={PROOF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all font-medium text-link underline underline-offset-4 transition-colors duration-150 hover:opacity-80"
+              >
+                View testnet transaction on Stellar Expert
+              </a>
+            </p>
+          </div>
+        </section>
+
+        {/* Good to know */}
+        <section className="bg-surface py-16 lg:py-20">
+          <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
+            <h2 className="text-[1.75rem] font-semibold leading-tight text-text">
+              Good to know
+            </h2>
+            <ul className="mt-6 max-w-[64ch] space-y-4 text-base text-muted">
+              {GOOD_TO_KNOW.map((item) => (
+                <li key={item} className="flex gap-4">
+                  <span
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* The app */}
+        <section id="app" className="scroll-mt-20 bg-bg py-16 lg:py-24">
+          <div className="mx-auto max-w-[1120px] px-4 sm:px-6 lg:px-8">
+            <AppSection />
+          </div>
+        </section>
+      </main>
+
+      <footer className="bg-surface">
+        <div className="mx-auto max-w-[1120px] px-4 py-12 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
+            <div className="max-w-[40ch]">
+              <p className="text-base font-semibold text-text">NetSettle</p>
+              <p className="mt-2 text-sm text-muted">
+                Cancel mutual group debts and settle what&apos;s left in one Stellar
+                transaction.
+              </p>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-text">Explore</h2>
+              <ul className="mt-2 space-y-2 text-sm text-muted">
+                <li>
+                  <a
+                    href="#how-it-works"
+                    className="inline-block py-1 opacity-80 transition-opacity hover:opacity-100"
+                  >
+                    How it works
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#use-cases"
+                    className="inline-block py-1 opacity-80 transition-opacity hover:opacity-100"
+                  >
+                    Use cases
+                  </a>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-text">Connect</h2>
+              <div className="mt-2 text-sm text-muted">
+                <SocialLinks />
+              </div>
+            </div>
+          </div>
+          <p className="mt-8 border-t border-border pt-6 text-sm text-muted">
+            © 2026 NetSettle. All rights reserved.
+          </p>
+        </div>
+      </footer>
+    </>
   );
 }
