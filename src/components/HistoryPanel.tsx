@@ -7,9 +7,13 @@ type Item = { hash: string; count: number; verified: boolean };
 export default function HistoryPanel() {
   const [items, setItems] = useState<Item[]>([]);
 
-  // Load the history once, when this panel appears.
-  useEffect(() => {
-    fetch("/api/history").then((r) => r.json()).then(setItems).catch(console.error);
+    useEffect(() => {
+    // Proofs made in this tab. Closing the tab empties this.
+    const mine: string[] = JSON.parse(sessionStorage.getItem("myHashes") ?? "[]");
+    fetch("/api/history")
+      .then((r) => r.json())
+      .then((all: Item[]) => setItems(all.filter((i) => mine.includes(i.hash)))) // show only mine
+      .catch(console.error);
   }, []);
 
   return (

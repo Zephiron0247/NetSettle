@@ -29,8 +29,12 @@ export default function SettlePanel({ onSettled }: { onSettled: () => void }) {
       const res = await fetch("/api/settle", { method: "PUT", body: JSON.stringify({ signedXdr, address }) });
       const data = await res.json();
       setMessage(data.error ?? "");
-      if (data.hash) { setHash(data.hash); onSettled(); } // paid: refresh bills
-      load();
+      if (data.hash) {
+        const mine = JSON.parse(sessionStorage.getItem("myHashes") ?? "[]"); // this tab's past proofs
+        sessionStorage.setItem("myHashes", JSON.stringify([...mine, data.hash])); // add the new one
+        setHash(data.hash); // show the proof link
+        onSettled(); // refresh bills and history
+      }
     } catch (e) {
       console.error(e);
       setMessage("Signing failed.");
